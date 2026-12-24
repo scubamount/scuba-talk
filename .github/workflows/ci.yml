@@ -1,0 +1,29 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26, macos-15-intel] # the first two are Apple silicon
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30 # Intel needs the most
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: brew install ffmpeg # not on Intel: there Homebrew has no package, so that job tests wav and pcm
+        if: runner.arch == 'ARM64'
+      # Loads the model from Hugging Face, once here and once in the last step.
+      - run: uv run --locked pytest
+      # These change launchd or load the model into an empty folder. The runner is thrown away afterwards.
+      - run: uv run --locked pytest tests/test_launchd.py tests/test_first_start.py
+        env:
+          SCUBA_TALK_LAUNCHD_TEST: "1"
+          SCUBA_TALK_FIRST_START_TEST: "1"

@@ -1,0 +1,46 @@
+Scuba Talk
+Copyright 2026 scubamount
+
+This repository contains no code, model or recording of others. uv downloads the Python packages below,
+and the first start downloads the model and a voice. Each keeps its own licence.
+
+The model and the voices, both Apache-2.0, by Gradium
+  phonon-31m-en      https://huggingface.co/gradium/phonon-31m-en
+                     commit 92741c5b07d085ff840e26fea8ce43110b87852f
+  phonon-voices      https://huggingface.co/gradium/phonon-voices
+                     commit 48cc4f312168a83651a71485b58640f09ad4bc36
+  Phonon builds on Pocket TTS and the Mimi codec by Kyutai: https://github.com/kyutai-labs/pocket-tts
+
+Packages that Scuba Talk needs
+  ptts               MIT OR Apache-2.0            https://github.com/gradium-ai/xn-ptts
+  numpy              BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0  https://github.com/numpy/numpy
+  The program inside ptts is built from several hundred Rust packages. The file ptts-pyo3.cyclonedx.json
+  in it lists them with their licences: most are MIT or Apache-2.0, some are MPL-2.0.
+
+Packages only for the tests, on a Mac
+  annotated-types    MIT                          https://github.com/annotated-types/annotated-types
+  anyio              MIT                          https://github.com/agronholm/anyio
+  h11                MIT                          https://github.com/python-hyper/h11
+  httpcore2, httpx2  BSD-3-Clause                 https://github.com/pydantic/httpx2
+  idna               BSD-3-Clause                 https://github.com/kjd/idna
+  iniconfig          MIT                          https://github.com/pytest-dev/iniconfig
+  jiter              MIT                          https://github.com/pydantic/jiter
+  openai             Apache-2.0                   https://github.com/openai/openai-python
+  packaging          Apache-2.0 OR BSD-2-Clause   https://github.com/pypa/packaging
+  pluggy             MIT                          https://github.com/pytest-dev/pluggy
+  pydantic, pydantic-core  MIT                    https://github.com/pydantic/pydantic
+  Pygments           BSD-2-Clause                 https://github.com/pygments/pygments
+  pytest             MIT                          https://github.com/pytest-dev/pytest
+  sniffio            MIT OR Apache-2.0            https://github.com/python-trio/sniffio
+  truststore         MIT                          https://github.com/sethmlarson/truststore
+  typing-extensions  PSF-2.0                      https://github.com/python/typing_extensions
+  typing-inspection  MIT                          https://github.com/pydantic/typing-inspection
+
+Package only to build Scuba Talk
+  uv_build           MIT OR Apache-2.0            https://github.com/astral-sh/uv
+
+ffmpeg is a program of its own (LGPL or GPL, depending on how it was built). Scuba Talk starts it when it
+is installed: https://ffmpeg.org
+
+Scuba Talk is not affiliated with Gradium, Kyutai, OpenAI, Anthropic, Apple, Hugging Face or the authors
+of the packages above. Their names say what it works with.

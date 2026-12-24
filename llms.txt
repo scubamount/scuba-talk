@@ -1,0 +1,26 @@
+# Scuba Talk
+
+> Text to speech on a Mac with one fixed English voice. A command, scuba-talk, and a server at http://127.0.0.1:8880/v1 with OpenAI's speech address. After their first start the installed command and the server need no network.
+
+## Speak with the command
+
+- uvx --from git+https://github.com/scubamount/scuba-talk scuba-talk say "One sentence." It needs git, and a network at every start. The first time this loads 65 MB: ask the user first.
+- uv tool install git+https://github.com/scubamount/scuba-talk installs the command: ask the user first.
+- scuba-talk say "TEXT": speaks on this Mac and ends when the sound is over. scuba-talk say -: reads the text from the standard input.
+- scuba-talk say "TEXT" --out FILE: writes .wav, .pcm, .mp3, .opus, .aac or .flac and plays nothing.
+- scuba-talk voices: the English voices. scuba-talk voices NAME: plays one. SCUBA_TALK_VOICE=NAME sets the voice.
+- scuba-talk doctor: what is there and what is missing. Exit code 1 when a line says FAIL.
+
+## Speak with the server
+
+- scuba-talk serve runs it in this terminal. scripts/install.sh in the repository adds it to launchd: ask the user first. --uninstall removes it.
+- POST /v1/audio/speech with Content-Type: application/json and {"input": "text", "response_format": "wav"}. The answer is the sound.
+- response_format: mp3 (default), wav, pcm (16 bit mono, 24 kHz, sent while it is made), opus, aac, flac. speed: 0.25 to 4. Without ffmpeg speed has no effect and only wav and pcm are made. The header X-Scuba-Talk-Note says so.
+- voice, model and instructions have no effect. No key is needed. Never send a real key.
+- Errors are {"error": {"message": "..."}}: 400 for a bad field, 413 for more than 4096 characters, 503 when files of the voice are missing.
+- GET /health: the voice, the formats and the limits.
+
+## Limits
+
+- English only. Write short sentences for the ear: no code, no addresses, no tables.
+- The voice is synthetic. Say so where people could take it for a person.

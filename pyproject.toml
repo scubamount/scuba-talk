@@ -1,0 +1,30 @@
+[project]
+name = "scuba-talk"
+version = "0.1.0"
+description = "Text to speech on a Mac with one fixed voice: a command, and a server with OpenAI's speech address."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+requires-python = ">=3.12"
+dependencies = [
+    # exact: NOTICE and SECURITY.md say what this version loads
+    "ptts==0.10.1",
+    "numpy>=2",
+]
+
+[project.urls]
+Repository = "https://github.com/scubamount/scuba-talk"
+
+[project.scripts]
+scuba-talk = "scuba_talk.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=9", "openai>=3"]
+
+[build-system]
+requires = ["uv_build>=0.12,<0.13"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["model: speaks with the real model (deselect with -m 'not model')"]
