@@ -2,7 +2,9 @@
 
 # Scuba Talk
 
-Text to speech on your Mac with one fixed voice: a command, and a server with OpenAI's speech address.
+Give your agent one English voice on your Mac. Scuba Talk reads text aloud from the command line or through an OpenAI-compatible speech endpoint. Your text stays on the Mac.
+
+[Listen to the default voice, Easton](#hear-it), then [preview Zoey and save a WAV](#choose-the-voice). When you [run the server](#run-the-server), apps can send text but can’t switch voices.
 
 ## Hear it
 
@@ -12,7 +14,7 @@ You need macOS 15 or later, on Apple silicon or Intel, [uv](https://docs.astral.
 uvx --from git+https://github.com/scubamount/scuba-talk scuba-talk say "Hello from your Mac."
 ```
 
-The first time this loads the program and 65 MB for the voice. Your text stays on the Mac. `uvx` asks GitHub for the newest version at every start, so this line needs a network. The command that you install in the next section does not, once the voice is there.
+The first run downloads the program and 65 MB for the voice. `uvx` asks GitHub for the newest version at every start, so this line needs a network. The command that you install in the next section does not, once the voice is there.
 
 - **One voice.** You choose it once. Every program gets it in every reply, and a request can not change it. The same text sounds the same each time.
 - **Fast.** When the server runs, the first sound of a `pcm` reply comes after a few milliseconds, also for a long text. See the [numbers](#numbers).
