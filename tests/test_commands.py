@@ -47,6 +47,12 @@ def test_say_writes_a_file_and_plays_nothing(run, tmp_path, name, first_bytes):
     assert (tmp_path / name).read_bytes().startswith(first_bytes) and not (tmp_path / "played.wav").exists()
 
 
+def test_empty_output_path_never_plays_the_text(run, tmp_path):
+    with pytest.raises(SystemExit, match="must end with"):
+        run("say", "Hi.", "--out", "")
+    assert not (tmp_path / "played.wav").exists()
+
+
 def test_a_file_that_can_not_be_made_is_an_error_before_the_work(run, monkeypatch):
     with pytest.raises(SystemExit, match=r"must end with \.wav, \.pcm"):
         run("say", "Hi.", "--out", "a.ogg")

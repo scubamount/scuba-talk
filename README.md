@@ -1,5 +1,4 @@
-<a href="https://scubalabs.pages.dev/"><img src="docs/header.png" width="1280" alt="Scuba Talk: A voice for your agent"></a>
-
+<a href="https://scubalabs.pages.dev/"><img src="docs/header.png" width="1280" alt="Scuba Talk: A voice for your agent. A glass speaker sends out two waves."></a>
 # Scuba Talk
 
 Give your agent one English voice on your Mac. Scuba Talk reads text aloud from the command line or through an OpenAI-compatible speech endpoint. Your text stays on the Mac.
@@ -14,10 +13,10 @@ You need macOS 15 or later, on Apple silicon or Intel, [uv](https://docs.astral.
 uvx --from git+https://github.com/scubamount/scuba-talk scuba-talk say "Hello from your Mac."
 ```
 
-The first run downloads the program and 65 MB for the voice. `uvx` asks GitHub for the newest version at every start, so this line needs a network. The command that you install in the next section does not, once the voice is there.
+To save the result without playing it, add `--out hello.wav`. The first run downloads the program, `ptts` and NumPy (about 13 MiB together on Apple silicon), and [65 MB for the model and voice](SECURITY.md). If you need Python, `uv` downloads it too. `uvx` checks GitHub at each start. The installed command below works offline once it has your voice.
 
 - **One voice.** You choose it once. Every program gets it in every reply, and a request can not change it. The same text sounds the same each time.
-- **Fast.** When the server runs, the first sound of a `pcm` reply comes after a few milliseconds, also for a long text. See the [numbers](#numbers).
+- **Streaming.** The server can send `pcm` as it makes it. It skips quiet audio before the first word. See the [numbers](#numbers).
 - **Gone when nobody asks.** macOS starts the server with the first request. It ends after five minutes without one.
 
 ## Choose the voice
@@ -36,6 +35,8 @@ The first line installs the command. If the shell does not find it, run `uv tool
 ```sh
 scuba-talk serve
 ```
+
+If port 8880 is taken, run `SCUBA_TALK_PORT=0 scuba-talk serve` and use the port it prints instead of 8880 below.
 
 In a second terminal:
 
@@ -103,14 +104,18 @@ The first one speaks after every answer. The second one speaks each notification
 
 ## Numbers
 
-One run on 2026-12-23, on an Apple M4 Pro with 12 cores and macOS 27.2.1. Other programs used about a third of the processor. The server needed up to 406 MB of memory for one reply at a time. In five more runs, four long replies at once needed 600 to 715 MB.
+For “Hello from your Mac.” in the default voice, the old stream started with 143 ms of near silence. That fell to 23 ms. In two runs, speech would start after 47 and 58 ms, down from 163 and 162 ms. Each run alternated 20 requests to each running server on a busy M4 Pro on 2026-12-28. The times are medians.
 
-| | First sound | Whole reply |
+`uv run python scripts/onset.py` measures this without playing anything. It counts the first sample at or above 1% of full scale as speech. It includes time to receive the data and play the quiet part, but no speaker or player buffering.
+
+The table below is from an earlier version, **before** the shorter lead. It measures the first byte, not the first word. One run on 2026-12-23, on an Apple M4 Pro with 12 cores and macOS 27.2.1. Other programs used about a third of the processor. The server needed up to 406 MB of memory for one reply at a time. In five more runs, four long replies at once needed 600 to 715 MB.
+
+| | First byte | Whole reply |
 | --- | --- | --- |
 | No process yet, one sentence as `pcm` | 0.20 s | 0.28 s for 5.6 s of speech |
 | The server runs, one sentence as `pcm` | 0.005 s | 0.09 s for 5.6 s of speech |
 | The server runs, 4,004 characters as `pcm` | 0.007 s | 2.7 s for 199 s of speech |
-| `scuba-talk say`, one sentence | 0.33 s | |
+| `scuba-talk say`, one sentence | | 0.33 s before playback |
 
 `uv run python scripts/measure.py` in the repository measures your Mac. The method is at the top of [the script](scripts/measure.py).
 
@@ -136,6 +141,10 @@ These are environment variables. The agent keeps the values from its installatio
 - Two programs that speak at once are heard at once.
 - There is no sign-in. Every program on the Mac can use the server.
 
+## What changed in 0.1.1
+
+There’s less silence before the first word. If a script passes an empty filename to `--out`, the command reports an error instead of reading your text aloud. Run `scuba-talk --version` to check your installation.
+
 ## Tests and licence
 
 `uv run pytest` speaks with the real model and plays nothing. `uv run pytest -m "not model"` needs no model and no network.
@@ -143,3 +152,5 @@ These are environment variables. The agent keeps the values from its installatio
 [Apache-2.0](LICENSE). The model and the voices are under Apache-2.0 too. [NOTICE](NOTICE) lists every package. Scuba Talk is not affiliated with Gradium, OpenAI, Anthropic or Apple.
 
 Part of [Scuba Labs](https://scubalabs.pages.dev/).
+
+The code is open under the Apache License 2.0. The Scuba Labs name, signs, pictures, films and design are not part of that license.

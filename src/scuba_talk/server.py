@@ -4,6 +4,7 @@ launchd holds the port while no process runs. The first connection starts this p
 open socket. After IDLE_TIMEOUT seconds without a speech request it ends, and launchd waits for the next
 connection. Started by hand, the server opens the port itself and ends by the same rule.
 """
+
 import contextlib
 import json
 import select
@@ -20,7 +21,9 @@ from . import config as cfg
 
 MAX_CHARS = 4096  # OpenAI's address has the same limit
 MAX_BODY = 1_000_000  # bytes
-AT_ONCE = 4  # replies at the same time, because each one needs about 80 MB while it is made
+AT_ONCE = (
+    4  # replies at the same time, because each one needs about 80 MB while it is made
+)
 SPEED_MIN, SPEED_MAX = 0.25, 4
 
 
@@ -46,7 +49,12 @@ class Handler(BaseHTTPRequestHandler):
     def send_error(self, code, message=None, explain=None):
         """Every error in OpenAI's form, also those of http.server. It ends the connection."""
         kind = "invalid_request_error" if code < 500 else "server_error"
-        error = {"message": message or self.responses[code][0], "type": kind, "param": None, "code": None}
+        error = {
+            "message": message or self.responses[code][0],
+            "type": kind,
+            "param": None,
+            "code": None,
+        }
         self.close_connection = True
         self._send(code, "application/json", json.dumps({"error": error}).encode())
 
@@ -59,8 +67,10 @@ class Handler(BaseHTTPRequestHandler):
         if self.close_connection:
             self.send_header("Connection", "close")
         self.end_headers()
-        for i in range(0, len(data), 65536):  # `timeout` holds for each write, and a player can read slowly
-            self.wfile.write(data[i:i + 65536])
+        for i in range(
+            0, len(data), 65536
+        ):  # `timeout` holds for each write, and a player can read slowly
+            self.wfile.write(data[i : i + 65536])
 
     def _is_local(self) -> bool:
         """A web page can point its own name at 127.0.0.1. Its requests carry that name, and stop here."""
@@ -74,14 +84,22 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.path != "/health":
             return self.send_error(404)
-        self._send(200, "application/json", json.dumps({
-            "ok": bool(self.server.voice),
-            "voice": cfg.VOICE,
-            "formats": list(audio.FORMATS) if audio.has_ffmpeg() else ["wav", "pcm"],
-            "max_chars": MAX_CHARS,
-            "speaking": len(self.server.speaking),
-            "idle_timeout": cfg.IDLE_TIMEOUT,
-        }).encode())
+        self._send(
+            200,
+            "application/json",
+            json.dumps(
+                {
+                    "ok": bool(self.server.voice),
+                    "voice": cfg.VOICE,
+                    "formats": list(audio.FORMATS)
+                    if audio.has_ffmpeg()
+                    else ["wav", "pcm"],
+                    "max_chars": MAX_CHARS,
+                    "speaking": len(self.server.speaking),
+                    "idle_timeout": cfg.IDLE_TIMEOUT,
+                }
+            ).encode(),
+        )
 
     def do_POST(self):
         length = self.headers.get("Content-Length", "")
@@ -95,24 +113,41 @@ class Handler(BaseHTTPRequestHandler):
         if self.path != "/v1/audio/speech":
             return self.send_error(404)
         try:
-            body = json.loads(body) if self.headers.get_content_type() == "application/json" else None
+            body = (
+                json.loads(body)
+                if self.headers.get_content_type() == "application/json"
+                else None
+            )
         except (ValueError, RecursionError):
             body = None
         if not isinstance(body, dict):
-            return self.send_error(400, "the body must be a JSON object, sent with Content-Type: application/json")
+            return self.send_error(
+                400,
+                "the body must be a JSON object, sent with Content-Type: application/json",
+            )
 
         # `voice`, `model` and `instructions` have no effect: the server has one voice.
         fields = {"response_format": "mp3", "speed": 1, "stream_format": "audio"}
         fields |= {name: value for name, value in body.items() if value is not None}
-        text, fmt, speed = fields.get("input"), fields["response_format"], fields["speed"]
+        text, fmt, speed = (
+            fields.get("input"),
+            fields["response_format"],
+            fields["speed"],
+        )
         if not isinstance(text, str) or not text.strip():
             return self.send_error(400, "input is missing")
         if len(text) > MAX_CHARS:
-            return self.send_error(413, f"input has {len(text)} characters, the limit is {MAX_CHARS}")
+            return self.send_error(
+                413, f"input has {len(text)} characters, the limit is {MAX_CHARS}"
+            )
         if fmt not in list(audio.FORMATS):
-            return self.send_error(400, f"response_format {fmt!r} is not one of {', '.join(audio.FORMATS)}")
+            return self.send_error(
+                400, f"response_format {fmt!r} is not one of {', '.join(audio.FORMATS)}"
+            )
         if not isinstance(speed, (int, float)) or not SPEED_MIN <= speed <= SPEED_MAX:
-            return self.send_error(400, f"speed must be a number from {SPEED_MIN} to {SPEED_MAX}")
+            return self.send_error(
+                400, f"speed must be a number from {SPEED_MIN} to {SPEED_MAX}"
+            )
         if fields["stream_format"] != "audio":
             return self.send_error(400, "stream_format must be audio")
         if not self.server.voice:
@@ -122,8 +157,13 @@ class Handler(BaseHTTPRequestHandler):
         try:
             with self.server.reply():
                 with self.server.slots, self.server.voice.stream(text) as sound:
-                    pieces = self._until_the_client_leaves(sound)
-                    first = next(pieces, b"")  # an error up to here still gets its answer
+                    pieces = map(
+                        audio.pcm16,
+                        audio.trim_start(self._until_the_client_leaves(sound)),
+                    )
+                    first = next(
+                        pieces, b""
+                    )  # an error up to here still gets its answer
                     if not first:
                         raise RuntimeError("the voice made no sound for this text")
                     pieces = chain([first], pieces)
@@ -145,20 +185,30 @@ class Handler(BaseHTTPRequestHandler):
 
     def _until_the_client_leaves(self, sound):
         for samples in sound:
-            if select.select([self.connection], [], [], 0)[0] and not self.connection.recv(1, socket.MSG_PEEK):
+            if select.select([self.connection], [], [], 0)[
+                0
+            ] and not self.connection.recv(1, socket.MSG_PEEK):
                 raise ClientLeft
             if len(samples):
-                yield audio.pcm16(samples)
+                yield samples
 
     def _send_while_it_is_made(self, pieces) -> None:
         in_pieces = self.request_version == "HTTP/1.1"
         self.send_response(200)
         self.send_header("Content-Type", audio.FORMATS["pcm"][0])
-        self.send_header(*(("Transfer-Encoding", "chunked") if in_pieces else ("Connection", "close")))
+        self.send_header(
+            *(
+                ("Transfer-Encoding", "chunked")
+                if in_pieces
+                else ("Connection", "close")
+            )
+        )
         self.end_headers()
         self.begun = True
         for piece in pieces:
-            self.wfile.write(b"%x\r\n%b\r\n" % (len(piece), piece) if in_pieces else piece)
+            self.wfile.write(
+                b"%x\r\n%b\r\n" % (len(piece), piece) if in_pieces else piece
+            )
         if in_pieces:
             self.wfile.write(b"0\r\n\r\n")
 
@@ -195,7 +245,9 @@ class Server(socketserver.ThreadingTCPServer):
         super().process_request(request, client_address)
 
     def handle_error(self, request, client_address):
-        if not isinstance(sys.exception(), OSError):  # a client that breaks off is no error
+        if not isinstance(
+            sys.exception(), OSError
+        ):  # a client that breaks off is no error
             super().handle_error(request, client_address)
 
     def serve_until_idle(self) -> None:
@@ -217,13 +269,19 @@ def main() -> None:
             raise OSError("a server or another program has it")
         server = Server(voice, problem, sock)
     except OSError as e:
-        sys.exit(f"Port {cfg.PORT} can not be opened: {e}. SCUBA_TALK_PORT sets another one.")
+        sys.exit(
+            f"Port {cfg.PORT} can not be opened: {e}. SCUBA_TALK_PORT sets another one."
+        )
     if problem:
         log(problem)
-        server.used += 1 - cfg.IDLE_TIMEOUT  # one second for the answer, then the process ends
+        server.used += (
+            1 - cfg.IDLE_TIMEOUT
+        )  # one second for the answer, then the process ends
     else:
-        log(f"{cfg.VOICE} speaks at http://{cfg.HOST}:{server.server_address[1]}/v1, "
-            f"and the server ends after {cfg.IDLE_TIMEOUT:g} s without a request")
+        log(
+            f"{cfg.VOICE} speaks at http://{cfg.HOST}:{server.server_address[1]}/v1, "
+            f"and the server ends after {cfg.IDLE_TIMEOUT:g} s without a request"
+        )
     with contextlib.suppress(KeyboardInterrupt):
         server.serve_until_idle()
     log("ended")

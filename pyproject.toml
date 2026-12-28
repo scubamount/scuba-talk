@@ -1,6 +1,6 @@
 [project]
 name = "scuba-talk"
-version = "0.1.0"
+version = "0.1.1"
 description = "Text to speech on a Mac with one fixed voice: a command, and a server with OpenAI's speech address."
 readme = "README.md"
 license = "Apache-2.0"

@@ -1,10 +1,9 @@
 """Turn samples into the audio format that somebody asked for."""
+
 import io
 import shutil
 import subprocess
 import wave
-
-import numpy as np
 
 from .engine import SAMPLE_RATE
 
@@ -28,7 +27,42 @@ def has_ffmpeg() -> bool:
 
 
 def pcm16(samples) -> bytes:
-    return (np.clip(samples, -1, 1) * 32767).astype("<i2").tobytes()
+    return (samples.clip(-1, 1) * 32767).astype("<i2").tobytes()
+
+
+def trim_start(sound):
+    """Skip quiet padding before speech, never a pause between words."""
+    # Keep 10 ms before the first peak above -60 dBFS to protect soft consonants.
+    lead = SAMPLE_RATE // 100
+    remaining = SAMPLE_RATE // 4
+    sound = iter(sound)
+    quiet = []
+    for samples in sound:
+        if not len(samples):
+            continue
+        active = abs(samples[:remaining]) > 0.001
+        peak = int(active.argmax())
+        if active[peak]:
+            start = peak - lead
+            if start < 0 and quiet:
+                tail = []
+                for previous in reversed(quiet):
+                    tail.append(previous[start:])
+                    start += len(previous)
+                    if start >= 0:
+                        break
+                yield from reversed(tail)
+                start = 0
+            yield samples[max(start, 0) :]
+            break
+        quiet.append(samples)
+        remaining -= len(samples)
+        if remaining <= 0:
+            yield from quiet
+            break
+    else:
+        yield from quiet
+    yield from sound
 
 
 def wav(pcm: bytes) -> bytes:
@@ -48,14 +82,30 @@ def _tempo(speed: float) -> str:
 
 
 def _ffmpeg(pcm: bytes, out_args: list) -> bytes:
-    cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "s16le", "-ar", str(SAMPLE_RATE), "-ac", "1",
-           "-i", "pipe:0", *out_args, "pipe:1"]
+    cmd = [
+        "ffmpeg",
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-f",
+        "s16le",
+        "-ar",
+        str(SAMPLE_RATE),
+        "-ac",
+        "1",
+        "-i",
+        "pipe:0",
+        *out_args,
+        "pipe:1",
+    ]
     try:
         p = subprocess.run(cmd, input=pcm, capture_output=True, timeout=120)
     except (OSError, subprocess.TimeoutExpired) as e:
         raise EncodeError(f"ffmpeg did not run: {e}") from e
     if p.returncode or not p.stdout:
-        raise EncodeError(f"ffmpeg stopped with {p.returncode}: {p.stderr.decode(errors='replace')[-300:]}")
+        raise EncodeError(
+            f"ffmpeg stopped with {p.returncode}: {p.stderr.decode(errors='replace')[-300:]}"
+        )
     return p.stdout
 
 
